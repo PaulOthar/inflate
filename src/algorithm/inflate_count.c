@@ -1,4 +1,5 @@
-#include "inflate_internal.h"
+#include "inflate_algorithm.h"
+
 #include <stdint.h>
 
 typedef struct _ius{

@@ -1,4 +1,6 @@
-#include "inflate_execution_internal.h"
+#include "inflate_utils.h"
+
+#include <stdint.h>
 
 int inflate_write_bits(void* buffer, int data_size, int offset, int data){
 	uint32_t* offsetted = buffer + (offset >> 3);//offset the bytes

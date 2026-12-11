@@ -1,5 +1,14 @@
-#include "inflate_internal.h"
+#include "inflate_algorithm.h"
+
 #include <stdint.h>
+#include "inflate_utils.h"
+
+static void inflate_huffman_sort_frequency(inflate_huffman_unit* slots, int count);
+
+static int inflate_huffman_build_frequency(void* ptr, int size, inflate_huffman_unit* slots);
+static int inflate_huffman_build_frequency_lzss(inflate_lzss_unit* ptr, int size, inflate_huffman_unit* slots);
+
+static void inflate_huffman_build_structure(inflate_huffman_unit* units, int count);
 
 int inflate_huffman_build_tree(char* ptr, int size, inflate_huffman_unit* slots){
 	int count = inflate_huffman_build_frequency(ptr, size, slots);
@@ -31,8 +40,10 @@ int inflate_huffman_canonize(inflate_huffman_unit* slots, int count){
 }
 
 //----------------------------------------------------------------------------------------
+// Lower level (actual functional code)
+//----------------------------------------------------------------------------------------
 
-void inflate_huffman_sort_frequency(inflate_huffman_unit* slots, int count){
+static void inflate_huffman_sort_frequency(inflate_huffman_unit* slots, int count){
 	//Yes, bubblesort, because i am lazy
 	int sorted = 0;
 	do{
@@ -50,7 +61,7 @@ void inflate_huffman_sort_frequency(inflate_huffman_unit* slots, int count){
 
 //----------------------------------------------------------------------------------------
 
-int inflate_huffman_build_frequency(void* ptr, int size, inflate_huffman_unit* slots){
+static int inflate_huffman_build_frequency(void* ptr, int size, inflate_huffman_unit* slots){
 	uint8_t* data = ptr;
 
 	int inserted = 0;
@@ -75,7 +86,7 @@ int inflate_huffman_build_frequency(void* ptr, int size, inflate_huffman_unit* s
 	return inserted;
 }
 
-int inflate_huffman_build_frequency_lzss(inflate_lzss_unit* ptr, int size, inflate_huffman_unit* slots){
+static int inflate_huffman_build_frequency_lzss(inflate_lzss_unit* ptr, int size, inflate_huffman_unit* slots){
 	int inserted = 0;
 	for(int i = 0; i < size; i++){
 		inflate_lzss_unit* current = ptr + i;
@@ -113,7 +124,7 @@ static void _initialize_branches(inflate_huffman_branch* branches, inflate_huffm
 static void _move_branch(inflate_huffman_branch* branch);
 static void _generate_code(inflate_huffman_branch* branch, int code, int length);
 
-void inflate_huffman_build_structure(inflate_huffman_unit* units, int count){
+static void inflate_huffman_build_structure(inflate_huffman_unit* units, int count){
 	int tree_size = count + count - 1;
 	inflate_huffman_branch tree[tree_size];
 

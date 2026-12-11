@@ -1,10 +1,107 @@
-#include "inflate_execution_internal.h"
 #include "inflate.h"
+
+#include "inflate_algorithm.h"
+
+typedef struct{
+	uint32_t offset;
+	uint32_t length;
+	uint32_t huffman;
+
+	uint32_t size;
+
+	uint32_t lunits;
+	uint32_t hunits;
+}compression_config;
+
+static compression_config inflate_find_optimal_compression(char* ptr, int size, int allow_huffman);
+
+//----------------------------------------------------------------------------------------------------------------
+
+int inflate_calculate_optimal_size(void* src, int size){
+	compression_config optimal = inflate_find_optimal_compression(src, size, 0);
+	if(!optimal.lunits){ return 0; }
+	int result = optimal.huffman ? optimal.huffman : optimal.size;
+	result += sizeof(inflate_header);
+	return result;
+}
+
+//----------------------------------------------------------------------------------------------------------------
+
+int inflate_compress_simplified(void* src, void* dest, int size){
+	compression_config optimal = inflate_find_optimal_compression(src, size, 0);
+
+	if(optimal.lunits){
+		return inflate_compress_constrained(src, dest, size, optimal.offset, optimal.length);
+	}
+	else{//Any attempt of compression at this point would render a inefficient result
+		//TODO
+	}
+
+	return 0;
+}
+
+int inflate_compress_complete(void* src, void* dest, int size){
+	compression_config optimal = inflate_find_optimal_compression(src, size, 1);
+
+	if(optimal.huffman){
+		//TODO
+	}
+	else if(optimal.lunits){
+		return inflate_compress_constrained(src, dest, size, optimal.offset, optimal.length);
+	}
+	else{//Any attempt of compression at this point would render a inefficient result
+		//TODO
+	}
+
+	return 0;
+}
+
+//----------------------------------------------------------------------------------------------------------------
+
+int inflate_compress_constrained(void* src, void* dest, int size, int offset, int length){
+	inflate_header* header = dest;
+	dest = header + 1;
+
+	int bytes_written = inflate_write_lzss(src, dest, size, offset, length);
+
+	header->lzss_offset = offset;
+	header->lzss_length = length;
+	header->huffman_units = 0;
+	header->size_compressed = bytes_written;
+	header->size_original = size;
+
+	return bytes_written + sizeof(inflate_header);
+}
+
+//----------------------------------------------------------------------------------------------------------------
+
+inflate_header* inflate_read_header(void* src){
+	return src;
+}
+
+int inflate_decompress_constrained(void* src, void* dest, inflate_header* constraints){
+	if(!constraints->huffman_units){
+		return inflate_read_lzss(src, dest, constraints->size_compressed, constraints->lzss_offset, constraints->lzss_length);
+	}
+
+	return 0;
+}
+
+int inflate_decompress(void* src, void* dest){
+	inflate_header* header = inflate_read_header(src);
+	src = header + 1;
+
+	return inflate_decompress_constrained(src, dest, header);
+}
+
+//----------------------------------------------------------------------------------------------------------------
+// Lower level
+//----------------------------------------------------------------------------------------------------------------
 
 static void _test_compression(char* ptr, int size, compression_config* style);
 static compression_config _compare_compression_config(compression_config* best, compression_config* attempt);
 
-compression_config inflate_find_optimal_compression(char* ptr, int size, int allow_huffman){
+static compression_config inflate_find_optimal_compression(char* ptr, int size, int allow_huffman){
 	compression_config best = {0, 0, size, size, 0, 0};
 	compression_config attempt = {0, 0, size, size, 0, 0};
 

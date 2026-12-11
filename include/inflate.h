@@ -13,7 +13,7 @@ typedef struct{
 }inflate_header;
 
 /**
- * Finds the most optimal size, that being no compression | just LZSS | LZSS + Huffman.
+ * Finds the most optimal size, that being: (no compression | just LZSS | LZSS + Huffman) + header size.
  * @fn int inflate_calculate_optimal_size(void*, int)
  * @param src Pointer to the binary data
  * @param size Size of the data to be compressed
@@ -54,6 +54,24 @@ int inflate_compress_simplified(void* src, void* dest, int size);
 int inflate_compress_complete(void* src, void* dest, int size);
 
 /**
+ * Allows the reading of a compressed block header.
+ * @fn inflate_header inflate_read_header*(void*)
+ * @param src Pointer to the compressed binary data
+ * @return Pointer to the header
+ */
+inflate_header* inflate_read_header(void* src);
+
+/**
+ * Attempts decompression of the source binary with specific constraints.
+ * @fn int inflate_decompress_constrained(void*, void*, inflate_header*)
+ * @param src Pointer to the binary data to be decompressed
+ * @param dest Pointer to the destination memory
+ * @param constraints
+ * @return Size of the decompressed data
+ */
+int inflate_decompress_constrained(void* src, void* dest, inflate_header* constraints);
+
+/**
  * Attempts decompression of the source binary.
  * @fn int inflate_decompress(void*, void*)
  * @param src Pointer to the binary data to be decompressed
@@ -61,42 +79,5 @@ int inflate_compress_complete(void* src, void* dest, int size);
  * @return Size of the decompressed data
  */
 int inflate_decompress(void* src, void* dest);
-
-//-------------------------------------------------------------------------
-//Toy functions
-//-------------------------------------------------------------------------
-
-typedef struct{
-	char data;
-	int is_symbol;
-
-	int offset;
-	int size;
-}inflate_lzss_unit;
-
-int inflate_lzss_compress(char* ptr, int size, int index, inflate_lzss_unit* unit, int offset_bits, int length_bits, int length_minimum);
-
-int inflate_lzss_decompress(char* ptr, int index, inflate_lzss_unit* unit);
-
-//-------------------------------------------------------------------------
-
-typedef struct{
-	void* data;
-	int frequency;
-	int code;
-	int code_length;
-}inflate_huffman_unit;
-
-int inflate_huffman_build_tree(char* ptr, int size, inflate_huffman_unit* slots);
-
-int inflate_huffman_build_tree_lzss(inflate_lzss_unit* ptr, int size, inflate_huffman_unit* slots);
-
-int inflate_huffman_canonize(inflate_huffman_unit* slots, int count);
-
-//-------------------------------------------------------------------------
-
-int inflate_util_count_unique(void* ptr, int size);
-
-int inflate_util_count_unique_lzss(inflate_lzss_unit* ptr, int size);
 
 #endif
