@@ -17,8 +17,8 @@ static compression_config inflate_find_optimal_compression(char* ptr, int size, 
 
 //----------------------------------------------------------------------------------------------------------------
 
-int inflate_calculate_optimal_size(void* src, int size){
-	compression_config optimal = inflate_find_optimal_compression(src, size, 0);
+int inflate_calculate_optimal_size(void* src, int size, int allow_huffman){
+	compression_config optimal = inflate_find_optimal_compression(src, size, allow_huffman);
 	if(!optimal.lunits){ return 0; }
 	int result = optimal.huffman ? optimal.huffman : optimal.size;
 	result += sizeof(inflate_header);
@@ -27,21 +27,8 @@ int inflate_calculate_optimal_size(void* src, int size){
 
 //----------------------------------------------------------------------------------------------------------------
 
-int inflate_compress_simplified(void* src, void* dest, int size){
-	compression_config optimal = inflate_find_optimal_compression(src, size, 0);
-
-	if(optimal.lunits){
-		return inflate_compress_constrained(src, dest, size, optimal.offset, optimal.length);
-	}
-	else{//Any attempt of compression at this point would render a inefficient result
-		//TODO
-	}
-
-	return 0;
-}
-
-int inflate_compress_complete(void* src, void* dest, int size){
-	compression_config optimal = inflate_find_optimal_compression(src, size, 1);
+int inflate_compress(void* src, void* dest, int size, int allow_huffman){
+	compression_config optimal = inflate_find_optimal_compression(src, size, allow_huffman);
 
 	if(optimal.huffman){
 		//TODO
@@ -145,7 +132,7 @@ static void _test_compression_lzss(char* ptr, int size, compression_config* styl
 
 	for(int i = 0; i < size; lunits_count++){
 		i += inflate_lzss_compress(ptr, size, i, &lunit, offset, length, lzss_minimum);
-		result += lunit.data ? 1 : lzss_minimum;
+		result += lunit.is_symbol ? 1 : lzss_minimum;
 	}
 
 	result += (lunits_count + 7) >> 3;

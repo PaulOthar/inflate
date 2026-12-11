@@ -6,8 +6,8 @@ unsigned long long int sample[256] = { 0xffffffffffffffff,0x00f7f7f7007f7f7f,0x0
 int size = sizeof(sample) - 1;
 
 int main(){
-	char data[inflate_calculate_optimal_size(sample, size)];
-	int result = inflate_compress_simplified(sample, data, size);
+	char data[inflate_calculate_optimal_size(sample, size, 0)];
+	int result = inflate_compress(sample, data, size, 0);
 
 	inflate_header* header = (inflate_header*)data;
 	printf("Offset: %d, Length: %d, HUnits: %d\nOriginal: %d, Compressed: %d (%d%%)\n", header->lzss_offset, header->lzss_length, header->huffman_units, header->size_original, header->size_compressed, 99 - (header->size_compressed * 100) / header->size_original);
