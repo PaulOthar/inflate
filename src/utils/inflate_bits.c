@@ -1,4 +1,4 @@
-#include "inflate_utils.h"
+#include "../inflate_utils.h"
 
 #include <stdint.h>
 

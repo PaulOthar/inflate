@@ -1,7 +1,7 @@
 #include "inflate_algorithm.h"
 
 #include <stdint.h>
-#include "inflate_utils.h"
+#include "../inflate_utils.h"
 
 static void inflate_huffman_sort_frequency(inflate_huffman_unit* slots, int count);
 

@@ -1,7 +1,7 @@
 #include "inflate_algorithm.h"
 
 #include <stdint.h>
-#include "inflate_utils.h"
+#include "../inflate_utils.h"
 
 static int _write_lzss_block(void* src, uint8_t* dest, int size, int lzss_offset, int lzss_length, int block_size, int* src_index, int* dest_index){
 	int i = src_index[0];
