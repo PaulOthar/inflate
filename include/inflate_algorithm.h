@@ -28,6 +28,17 @@ int inflate_write_lzss(void* src, void* dest, int size, int lzss_offset, int lzs
 int inflate_write_lzss_step(void* src, void* dest, int size, int lzss_offset, int lzss_length, int* src_index, int* dest_index);
 
 /**
+ * Runs a compression simulation, in order to measure the size of the output.
+ * @fn int inflate_test_compression_lzss(void*, int, int, int)
+ * @param src Source buffer to be compressed
+ * @param size Size of the source in bytes
+ * @param lzss_offset How far can should the LZSS stretch to find words
+ * @param lzss_length How long LZSS words could be
+ * @return How many bytes are needed to store the result
+ */
+int inflate_test_compression_lzss(void* src, int size, int lzss_offset, int lzss_length);
+
+/**
  * Decompresses a source into a destination with LZSS
  * @fn int inflate_read_lzss(void*, void*, int, int, int)
  * @param src Source buffer of compressed data

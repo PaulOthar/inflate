@@ -3,7 +3,7 @@
 #include <stdint.h>
 #include "inflate_utils.h"
 
-static int _write_lzss_block(void* src, uint8_t* dest, int size, int offset, int length, int block_size, int* src_index, int* dest_index){
+static int _write_lzss_block(void* src, uint8_t* dest, int size, int lzss_offset, int lzss_length, int block_size, int* src_index, int* dest_index){
 	int i = src_index[0];
 	int pushed = dest_index[0];
 
@@ -11,7 +11,7 @@ static int _write_lzss_block(void* src, uint8_t* dest, int size, int offset, int
 
 	for(int blocks = 0; blocks < 8 && i < size; blocks++){
 		inflate_lzss_unit lunit;
-		i += inflate_lzss_compress(src, size, i, &lunit, offset, length, block_size);
+		i += inflate_lzss_compress(src, size, i, &lunit, lzss_offset, lzss_length, block_size);
 
 		if(lunit.is_symbol){//If this is a symbol, just push said symbol
 			dest[pushed++] = lunit.data;
@@ -26,12 +26,12 @@ static int _write_lzss_block(void* src, uint8_t* dest, int size, int offset, int
 		for(int l = 0; l < block_size; l++){ offsetted[l] = 0; }
 
 		int offset_value = lunit.offset - 1;
-		int bits_written = inflate_write_bits(offsetted, offset, 0, offset_value);//Write offset
+		int bits_written = inflate_write_bits(offsetted, lzss_offset, 0, offset_value);//Write offset
 
 		//If we consider 2 to be the bare minimum, then it will only record the ocurrence at 3 or higher
 		//Meaning that anything below 3 is impossible, therefore the length should be recorded as X - 3
 		int length_value = lunit.size - block_size - 1;
-		inflate_write_bits(offsetted, length, bits_written, length_value);//Write length's value after offset
+		inflate_write_bits(offsetted, lzss_length, bits_written, length_value);//Write length's value after offset
 	}
 
 	src_index[0] = i;
@@ -40,25 +40,45 @@ static int _write_lzss_block(void* src, uint8_t* dest, int size, int offset, int
 	return size - i;
 }
 
-int inflate_write_lzss(void* src, void* dest, int size, int offset, int length){
-	int block_size = (offset + length + 7) >> 3;//Calculate how many bytes each logic block occupies
+int inflate_write_lzss(void* src, void* dest, int size, int lzss_offset, int lzss_length){
+	int block_size = (lzss_offset + lzss_length + 7) >> 3;//Calculate how many bytes each logic block occupies
 
 	int src_index = 0;
 	int dest_index = 0;
 
-	while(_write_lzss_block(src, dest, size, offset, length, block_size, &src_index, &dest_index)){}
+	while(_write_lzss_block(src, dest, size, lzss_offset, lzss_length, block_size, &src_index, &dest_index)){}
 
 	return dest_index;
 }
 
-int inflate_write_lzss_step(void* src, void* dest, int size, int offset, int length, int* src_index, int* dest_index){
-	int block_size = (offset + length + 7) >> 3;//Calculate how many bytes each logic block occupies
-	return _write_lzss_block(src, dest, size, offset, length, block_size, src_index, dest_index);
+int inflate_write_lzss_step(void* src, void* dest, int size, int lzss_offset, int lzss_length, int* src_index, int* dest_index){
+	int block_size = (lzss_offset + lzss_length + 7) >> 3;//Calculate how many bytes each logic block occupies
+	return _write_lzss_block(src, dest, size, lzss_offset, lzss_length, block_size, src_index, dest_index);
+}
+
+int inflate_test_compression_lzss(void* src, int size, int lzss_offset, int lzss_length){
+	int block_size = (lzss_offset + lzss_length + 7) >> 3;//Calculate how many bytes each logic block occupies
+
+	int write_size = 1 + (8 * block_size);
+
+	uint8_t fake_dest[write_size];
+	int fake_dest_index = 0;
+
+	int src_index = 0;
+	int result = 0;
+
+	while(src_index != size){
+		fake_dest_index = 0;
+		_write_lzss_block(src, fake_dest, size, lzss_offset, lzss_length, block_size, &src_index, &fake_dest_index);
+		result += fake_dest_index;
+	}
+
+	return result;
 }
 
 //--------------------------------------------------------------------------------------------------------------
 
-static int _read_lzss_block(uint8_t* src, void* dest, int size, int offset, int length, int block_size, int* src_index, int* dest_index){
+static int _read_lzss_block(uint8_t* src, void* dest, int size, int lzss_offset, int lzss_length, int block_size, int* src_index, int* dest_index){
 	int i = src_index[0];
 	int pushed = dest_index[0];
 
@@ -73,8 +93,8 @@ static int _read_lzss_block(uint8_t* src, void* dest, int size, int offset, int 
 			unit.is_symbol = 1;
 		}
 		else{//This bit is 1, therefore it is a lzss unit
-			unit.offset = inflate_read_bits(&src[i], offset, 0) + 1;
-			unit.size = inflate_read_bits(&src[i], length, offset) + block_size + 1;
+			unit.offset = inflate_read_bits(&src[i], lzss_offset, 0) + 1;
+			unit.size = inflate_read_bits(&src[i], lzss_length, lzss_offset) + block_size + 1;
 			i += block_size;
 		}
 
@@ -87,19 +107,19 @@ static int _read_lzss_block(uint8_t* src, void* dest, int size, int offset, int 
 	return size - i;
 }
 
-int inflate_read_lzss(void* src, void* dest, int size, int offset, int length){
-	int block_size = (offset + length + 7) >> 3;//Calculate how many bytes each logic block occupies
+int inflate_read_lzss(void* src, void* dest, int size, int lzss_offset, int lzss_length){
+	int block_size = (lzss_offset + lzss_length + 7) >> 3;//Calculate how many bytes each logic block occupies
 
 	int src_index = 0;
 	int dest_index = 0;
 
-	while(_read_lzss_block(src, dest, size, offset, length, block_size, &src_index, &dest_index)){}
+	while(_read_lzss_block(src, dest, size, lzss_offset, lzss_length, block_size, &src_index, &dest_index)){}
 	return dest_index;
 }
 
-int inflate_read_lzss_step(void* src, void* dest, int size, int offset, int length, int* src_index, int* dest_index){
-	int block_size = (offset + length + 7) >> 3;//Calculate how many bytes each logic block occupies
-	return _read_lzss_block(src, dest, size, offset, length, block_size, src_index, dest_index);
+int inflate_read_lzss_step(void* src, void* dest, int size, int lzss_offset, int lzss_length, int* src_index, int* dest_index){
+	int block_size = (lzss_offset + lzss_length + 7) >> 3;//Calculate how many bytes each logic block occupies
+	return _read_lzss_block(src, dest, size, lzss_offset, lzss_length, block_size, src_index, dest_index);
 }
 
 //--------------------------------------------------------------------------------------------------------------
