@@ -13,39 +13,83 @@ typedef struct{
 }inflate_header;
 
 /**
- * Finds the most optimal size, that being: (no compression | just LZSS | LZSS + Huffman) + header size.
- * Huffman specifically must be manually allowed at the designed parameter.
- * @fn int inflate_calculate_optimal_size(void*, int)
- * @param src Pointer to the binary data
- * @param size Size of the data to be compressed
- * @param allow_huffman Specifies intention of using huffman or not
- * @return Size of the most optimal compression (header included)
- */
-int inflate_calculate_optimal_size(void* src, int size, int allow_huffman);
-
-/**
- * Compresses with specific constraints. Does not attempt to find the most optimal option.
- * @fn int inflate_compress_constrained(void*, void*, int, int, int)
+ * Attempt to compress the specified data with the most optimal configuration.
+ * It writes the header in the few first bytes of the destination buffer.
+ * If the destination is set to null, it will return just how many bytes it needs to store the result.
+ * Returns 0 if it could not be compressed.
+ * @fn int inflate_compress(void*, void*, int)
  * @param src Pointer to the binary data to be compressed
  * @param dest Pointer to the destination memory
  * @param size Size of the data to be compressed
- * @param lzss_offset How far the LZSS can go for offsets
- * @param lzss_length How many bytes the LZSS can copy in one symbol
  * @return Size of the compressed data
  */
-int inflate_compress_constrained(void* src, void* dest, int size, int lzss_offset, int lzss_length);
+int inflate_compress(void* src, void* dest, int size);
 
 /**
- * Attempts compression with LZSS and Huffman. It does try to find the most optimal configuration overall.
- * Huffman specifically must be manually allowed at the designed parameter.
- * @fn int inflate_compress_complete(void*, void*, int)
+ * Attempts to compress the specified data with the specified configuration.
+ * It does NOT write a header in the destination.
+ * If the fields in the header pertaining lzss and huffman are set to 0,
+ * it will try to find the most optimal configuration, and rewrite the header.
+ * If the destination is set to null, it will return just how many bytes it needs to store the result.
+ * Returns 0 if it could not be compressed.
+ * @fn int inflate_compress_headless(void*, void*, int, inflate_header*)
  * @param src Pointer to the binary data to be compressed
  * @param dest Pointer to the destination memory
  * @param size Size of the data to be compressed
- * @param allow_huffman Specifies intention of using huffman or not
+ * @param header Desired configuration + resulting specs holder
  * @return Size of the compressed data
  */
-int inflate_compress(void* src, void* dest, int size, int allow_huffman);
+int inflate_compress_headless(void* src, void* dest, int size, inflate_header* header);
+
+/**
+ * Attempts to compress a few blocks of data from the source, with specified configuration.
+ * Mutates both compressed and original sizes within the header, so both must be initialized with 0.
+ * @fn int inflate_compress_step(void*, void*, int, inflate_header*)
+ * @param src Pointer to the binary data to be compressed
+ * @param dest Pointer to the destination memory
+ * @param size Size of the data to be compressed
+ * @param header Configuration to be used in the compression (Mutates sizes)
+ * @return Size of the remaining bytes to be compressed
+ */
+int inflate_compress_step(void* src, void* dest, int size, inflate_header* header);
+
+/**
+ * Attempts to decompress the specified data.
+ * It expects a header to be stored in the start of the buffer.
+ * If the destination is set to null, it will return just how many bytes it needs to store the result.
+ * Returns 0 if it could not be compressed.
+ * @fn int inflate_decompress(void*, void*)
+ * @param src Pointer to the binary data to be decompressed
+ * @param dest Pointer to the destination memory
+ * @return Size of the decompressed data
+ */
+int inflate_decompress(void* src, void* dest);
+
+/**
+ * Attempts to decompress the specified data with the specified configuration.
+ * It does NOT expect a header to be present in the start of the buffer.
+ * If the destination is set to null, it will return just how many bytes it needs to store the result.
+ * Returns 0 if it could not be compressed.
+ * @fn int inflate_decompress_headless(void*, void*, inflate_header*)
+ * @param src Pointer to the binary data to be decompressed
+ * @param dest Pointer to the destination memory
+ * @param header Configuration to be used in the decompression (including sizes)
+ * @return Size of the decompressed data
+ */
+int inflate_decompress_headless(void* src, void* dest, inflate_header* header);
+
+/**
+ * Attempts to decompress a few blocks of data from the compressed source, with specified configuration.
+ * It does NOT expect a header to be present in the start of the buffer.
+ * Mutates both compressed and original sizes within the header, so both must be initialized with 0.
+ * @fn int inflate_decompress_step(void*, void*, int, inflate_header*)
+ * @param src Pointer to the binary data to be decompressed
+ * @param dest Pointer to the destination memory
+ * @param size Size of the compressed data in bytes
+ * @param header Configuration to be used in the decompression (Mutates sizes)
+ * @return Size of the remaining bytes to be decompressed
+ */
+int inflate_decompress_step(void* src, void* dest, int size, inflate_header* header);
 
 /**
  * Allows the reading of a compressed block header.
@@ -54,24 +98,5 @@ int inflate_compress(void* src, void* dest, int size, int allow_huffman);
  * @return Pointer to the header
  */
 inflate_header* inflate_read_header(void* src);
-
-/**
- * Attempts decompression of the source binary with specific constraints.
- * @fn int inflate_decompress_constrained(void*, void*, inflate_header*)
- * @param src Pointer to the binary data to be decompressed
- * @param dest Pointer to the destination memory
- * @param constraints
- * @return Size of the decompressed data
- */
-int inflate_decompress_constrained(void* src, void* dest, inflate_header* constraints);
-
-/**
- * Attempts decompression of the source binary.
- * @fn int inflate_decompress(void*, void*)
- * @param src Pointer to the binary data to be decompressed
- * @param dest Pointer to the destination memory
- * @return Size of the decompressed data
- */
-int inflate_decompress(void* src, void* dest);
 
 #endif
